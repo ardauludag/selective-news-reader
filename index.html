@@ -175,7 +175,7 @@
       </div>
 
       <div class="flex items-center gap-3 text-[11px] text-slate-500">
-        <span id="scanStatusInline" class="truncate max-w-xs sm:max-w-md">Ready • 5 MCFs + 5 Climate Feeds configured</span>
+        <span id="scanStatusInline" class="truncate max-w-xs sm:max-w-md">Ready • 5 MCFs + 5 Topic Radars + 11 Verified Sources</span>
         <span class="text-slate-300">|</span>
         <span id="storageBadge" class="text-emerald-700 font-medium">Auto-Saved</span>
       </div>
@@ -243,25 +243,49 @@
 
     <section id="feedImporterSection" class="hidden card-surface rounded-2xl p-5 mb-5">
       <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
-        <h2 class="font-editorial text-lg font-semibold text-slate-900">Reputable Climate &amp; UN Feeds + Custom RSS</h2>
+        <div>
+          <h2 class="font-editorial text-lg font-semibold text-slate-900">Google News Topic Radar &amp; Verified Climate Finance Sources</h2>
+          <p class="text-xs text-slate-500">Scans global coverage for climate finance, MCFs, MDBs, and official UN/think-tank feeds.</p>
+        </div>
         <button id="closeFeedPanelBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100">Close</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4" id="defaultSourcesList"></div>
-      <div class="flex flex-col sm:flex-row gap-2 mb-3">
+
+      <!-- Google News Topic Radar Grid -->
+      <div class="mb-4">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-800 mb-2">
+          Google News Live Topic Radar (Auto-Scanned)
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-2.5" id="topicRadarList"></div>
+        <form id="addTopicRadarForm" class="flex flex-col sm:flex-row gap-2">
+          <input id="customTopicQueryInput" type="text" placeholder='Add a live Google News scan query (e.g., "GCF replenishment" OR "JETP")' class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition whitespace-nowrap">
+            + Scan &amp; Save Topic Query
+          </button>
+        </form>
+      </div>
+
+      <!-- Reputable Direct RSS & Institutional Research Feeds -->
+      <div class="mb-4 pt-3 border-t border-slate-100">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+          Verified UN, Think-Tank &amp; Specialist Feeds (Auto-Scanned)
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2" id="defaultSourcesList"></div>
+      </div>
+
+      <!-- Custom RSS URL -->
+      <div class="flex flex-col sm:flex-row gap-2 mb-3 pt-3 border-t border-slate-100">
         <input id="rssUrlInput" type="url" placeholder="Add any custom RSS URL (e.g., https://example.com/feed.xml)" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
         <button id="fetchRssBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-medium hover:bg-slate-800 transition whitespace-nowrap">
           Fetch Custom Feed
         </button>
       </div>
+
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-3">
           <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer">
             <input id="autoScanCheckbox" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
-            <span>Auto-scan all 10 default sources on startup</span>
+            <span>Auto-scan all verified sources &amp; topic radars on startup</span>
           </label>
-          <span class="text-slate-300">|</span>
-          <a href="https://unfccc.int/news" target="_blank" rel="noopener noreferrer" class="text-slate-600 hover:text-slate-900 font-medium underline decoration-slate-300">UNFCCC News ↗</a>
-          <a href="https://www.worldbank.org/ext/en/topic/climate-change" target="_blank" rel="noopener noreferrer" class="text-slate-600 hover:text-slate-900 font-medium underline decoration-slate-300">World Bank Climate ↗</a>
         </div>
         <div id="feedStatusMessage" class="text-xs text-slate-500"></div>
       </div>
@@ -491,7 +515,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "selective_news_reader_v7";
+    const STORAGE_KEY = "selective_news_reader_v8";
 
     const DEFAULT_FOCUS = "complementarity and coherence among multilateral climate funds (GCF, GEF, Adaptation Fund, CIF, FRLD), direct access accreditation, country platforms, MDB co-financing, and broader climate finance architecture";
 
@@ -555,20 +579,38 @@
       `;
     }
 
+    function buildGoogleNewsRss(query) {
+      return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+    }
+
     const mcfOfficialSources = [
-      { id: "gcf", short: "GCF", name: "Green Climate Fund", match: "gcf", newsroomUrl: "https://www.greenclimate.fund/about/news-and-updates", scanRssUrl: "https://news.google.com/rss/search?q=site:greenclimate.fund&hl=en-US&gl=US&ceid=US:en" },
-      { id: "gef", short: "GEF", name: "Global Environment Facility", match: "gef", newsroomUrl: "https://www.thegef.org/newsroom", scanRssUrl: "https://news.google.com/rss/search?q=site:thegef.org&hl=en-US&gl=US&ceid=US:en" },
-      { id: "af", short: "AF", name: "Adaptation Fund", match: "adaptation fund", newsroomUrl: "https://www.adaptation-fund.org/news-and-events/", scanRssUrl: "https://news.google.com/rss/search?q=site:adaptation-fund.org&hl=en-US&gl=US&ceid=US:en" },
-      { id: "cif", short: "CIF", name: "Climate Investment Funds", match: "cif", newsroomUrl: "https://www.cif.org/news", scanRssUrl: "https://news.google.com/rss/search?q=site:cif.org&hl=en-US&gl=US&ceid=US:en" },
-      { id: "frld", short: "FRLD", name: "Fund for Loss & Damage", match: "loss and damage", newsroomUrl: "https://www.frld.org/news", scanRssUrl: "https://news.google.com/rss/search?q=site:frld.org&hl=en-US&gl=US&ceid=US:en" }
+      { id: "gcf", short: "GCF", name: "Green Climate Fund", match: "gcf", newsroomUrl: "https://www.greenclimate.fund/about/news-and-updates", scanRssUrl: buildGoogleNewsRss('"Green Climate Fund" OR site:greenclimate.fund') },
+      { id: "gef", short: "GEF", name: "Global Environment Facility", match: "gef", newsroomUrl: "https://www.thegef.org/newsroom", scanRssUrl: buildGoogleNewsRss('"Global Environment Facility" OR site:thegef.org') },
+      { id: "af", short: "AF", name: "Adaptation Fund", match: "adaptation fund", newsroomUrl: "https://www.adaptation-fund.org/news-and-events/", scanRssUrl: buildGoogleNewsRss('"Adaptation Fund" OR site:adaptation-fund.org') },
+      { id: "cif", short: "CIF", name: "Climate Investment Funds", match: "cif", newsroomUrl: "https://www.cif.org/news", scanRssUrl: buildGoogleNewsRss('"Climate Investment Funds" OR site:cif.org') },
+      { id: "frld", short: "FRLD", name: "Fund for Loss & Damage", match: "loss and damage", newsroomUrl: "https://www.frld.org/news", scanRssUrl: buildGoogleNewsRss('"Fund for responding to Loss and Damage" OR "FRLD" OR site:frld.org') }
+    ];
+
+    const defaultTopicRadars = [
+      { id: "radar-cf", name: "Climate Finance (Global)", query: '"climate finance"' },
+      { id: "radar-mcf", name: "MCF Complementarity & Coherence", query: '"multilateral climate funds" OR ("climate finance" AND (complementarity OR coherence))' },
+      { id: "radar-mdb", name: "MDBs & Climate Co-Financing", query: '"multilateral development banks" "climate finance"' },
+      { id: "radar-platforms", name: "Country Platforms & Blended Finance", query: '("country platforms" OR "blended finance") "climate"' },
+      { id: "radar-art6", name: "NCQG, Article 6 & Adaptation", query: '("NCQG" OR "Article 6" OR "adaptation finance") UNFCCC' }
     ];
 
     const defaultFeeds = [
-      { id: "un-news-climate", name: "UN News — Climate", category: "Official UN", url: "https://news.un.org/feed/subscribe/en/news/topic/climate-change/feed/rss.xml" },
-      { id: "climate-home", name: "Climate Home News", category: "Diplomacy & Finance", url: "https://www.climatechangenews.com/feed/" },
-      { id: "carbon-brief", name: "Carbon Brief", category: "Policy & Science", url: "https://www.carbonbrief.org/feed/" },
-      { id: "unep", name: "UNEP News", category: "Official UN", url: "https://www.unep.org/rss.xml" },
-      { id: "unccd", name: "UNCCD News", category: "Official UN", url: "https://www.unccd.int/rss.xml" }
+      { id: "un-news-climate", name: "UN News — Climate", category: "Official UN RSS", url: "https://news.un.org/feed/subscribe/en/news/topic/climate-change/feed/rss.xml", portalUrl: "https://news.un.org/en/news/topic/climate-change" },
+      { id: "iisd-sdg", name: "IISD SDG Knowledge Hub", category: "UN Negotiations RSS", url: "https://sdg.iisd.org/feed/", portalUrl: "https://sdg.iisd.org/" },
+      { id: "climate-home", name: "Climate Home News", category: "Climate Diplomacy RSS", url: "https://www.climatechangenews.com/feed/", portalUrl: "https://www.climatechangenews.com/" },
+      { id: "carbon-brief", name: "Carbon Brief", category: "Policy & Science RSS", url: "https://www.carbonbrief.org/feed/", portalUrl: "https://www.carbonbrief.org/" },
+      { id: "unep", name: "UNEP News", category: "Official UN RSS", url: "https://www.unep.org/rss.xml", portalUrl: "https://www.unep.org/" },
+      { id: "unccd", name: "UNCCD News", category: "Official UN RSS", url: "https://www.unccd.int/rss.xml", portalUrl: "https://www.unccd.int/" },
+      { id: "unfccc", name: "UNFCCC Official News", category: "Google News Domain", url: buildGoogleNewsRss('site:unfccc.int'), portalUrl: "https://unfccc.int/news" },
+      { id: "worldbank", name: "World Bank Climate", category: "MDB Official", url: buildGoogleNewsRss('site:worldbank.org "climate finance" OR "climate change"'), portalUrl: "https://www.worldbank.org/ext/en/topic/climate-change" },
+      { id: "cpi", name: "Climate Policy Initiative", category: "Finance Think Tank", url: buildGoogleNewsRss('site:climatepolicyinitiative.org'), portalUrl: "https://www.climatepolicyinitiative.org/resources/publications/" },
+      { id: "wri", name: "World Resources Institute", category: "Research & Policy", url: buildGoogleNewsRss('site:wri.org "climate finance"'), portalUrl: "https://www.wri.org/insights" },
+      { id: "oecd", name: "OECD Climate Finance", category: "Official Multilateral", url: buildGoogleNewsRss('site:oecd.org "climate finance"'), portalUrl: "https://www.oecd.org/en/topics/policy-issues/finance-and-investment-for-climate-goals.html" }
     ];
 
     const REGIONS = [
@@ -609,81 +651,89 @@
     const initialArticles = [
       {
         id: 1,
-        title: "GCF, GEF, and Adaptation Fund Align on Fast-Track Direct Access for National Agencies",
+        title: "Climate funds work together to improve access and impact for developing countries",
         source: "Green Climate Fund (GCF)",
-        time: "1h ago",
-        summary: "Secretariats of the multilateral climate funds outlined a shared accreditation recognition pilot to cut duplicate due diligence for national implementing entities across Africa and Asia-Pacific.",
+        time: "2026-11-12",
+        summary: "At a COP31 high-level event in Antalya, leaders from the Adaptation Fund, CIF, FRLD, GEF, and GCF alongside developing countries examined harmonized results measurement, country-led strategic programming, and stronger coordination across mitigation, adaptation, and loss and damage.",
+        url: "https://www.greenclimate.fund/about/news-and-updates/climate-funds-work-together-improve-access-and-impact-developing-countries",
         image: EDITORIAL_IMAGES.governance,
         bookmarked: false,
         dismissed: false
       },
       {
         id: 2,
-        title: "MDBs Expand Balance-Sheet Lending Capacity for Country Climate Platforms",
-        source: "Climate Investment Funds (CIF)",
-        time: "2h ago",
-        summary: "Multilateral development banks unveiled new hybrid capital instruments and joint country platform frameworks in Indonesia, South Africa, and Brazil to blend concessional resources with private capital.",
-        image: EDITORIAL_IMAGES.finance,
-        bookmarked: false,
-        dismissed: false
-      },
-      {
-        id: 3,
-        title: "Fund for Responding to Loss and Damage Defines Coordination Rules with Existing Funds",
-        source: "Fund for Responding to Loss and Damage (FRLD)",
-        time: "3h ago",
-        summary: "Board members reviewed operational guidelines in Bonn and Antalya to clarify division of labor between rapid loss-and-damage disbursements for SIDS and adaptation grants.",
+        title: "Green Climate Fund and Adaptation Fund join forces to scale up proven adaptation projects",
+        source: "Green Climate Fund (GCF)",
+        time: "2026-11-10",
+        summary: "Under a new joint Framework, GCF and the Adaptation Fund will identify completed or advanced-stage AF projects with strong results to develop into larger GCF investments, reducing unnecessary duplication and strengthening complementarity and coherence.",
+        url: "https://www.greenclimate.fund/about/news-and-updates/green-climate-fund-and-adaptation-fund-join-forces-scale-proven-adaptation-projects",
         image: EDITORIAL_IMAGES.resilience,
         bookmarked: false,
         dismissed: false
       },
       {
-        id: 4,
-        title: "Sovereign Green Bonds Gain Traction Across Emerging Markets",
-        source: "Capital Markets Daily",
-        time: "4h ago",
-        summary: "Institutional investors increased allocations to sovereign green bonds this quarter as issuers in Kenya and Chile tied proceeds directly to grid modernization and renewable energy.",
+        id: 3,
+        title: "COP31 Completes Adaptation Fund's Transition to Serve the Paris Agreement Exclusively, Unlocking New Carbon Market Revenue",
+        source: "Adaptation Fund (AF)",
+        time: "2026-11-22",
+        summary: "COP31 Parties in Antalya, Türkiye agreed to complete the Adaptation Fund's transition to exclusively serve the Paris Agreement, positioning the Fund to receive a mandatory 5% share of proceeds from Article 6.4 carbon markets alongside voluntary Article 6.2 funding as its pipeline reaches $2.4 billion.",
+        url: "https://www.adaptation-fund.org/cop31-completes-adaptation-funds-transition-to-serve-the-paris-agreement-exclusively-unlocking-new-carbon-market-revenue/",
         image: EDITORIAL_IMAGES.finance,
         bookmarked: false,
         dismissed: false
       },
       {
-        id: 5,
-        title: "Central Banks Debate How Carbon Pricing Affects Inflation Forecasts",
-        source: "Macro Review",
-        time: "5h ago",
-        summary: "European monetary policymakers are updating economic models to account for border carbon adjustments and volatility in compliance carbon markets.",
+        id: 4,
+        title: "Governments announce additional $200 million to GEF family of funds at COP31",
+        source: "Global Environment Facility (GEF)",
+        time: "2026-11-17",
+        summary: "Denmark and the Republic of Korea announced new contributions to the ninth replenishment of the GEF Trust Fund, bringing total GEF-9 pledges past $4.5 billion while launching a resource mobilization drive for the LDCF and SCCF ahead of COP32 in Addis Ababa.",
+        url: "https://www.thegef.org/newsroom/press-releases/governments-announce-additional-200-million-gef-family-funds-cop31",
         image: EDITORIAL_IMAGES.governance,
         bookmarked: false,
         dismissed: false
       },
       {
+        id: 5,
+        title: "$250 Million Endorsed for Türkiye's Industrial Decarbonization, Mobilizing $2.8 Billion",
+        source: "Climate Investment Funds (CIF)",
+        time: "2026-09-30",
+        summary: "CIF endorsed Türkiye's Sector-Thematic Transformation Investment Plan under the Industry Decarbonization Program, combining $250 million in CIF concessional finance with co-financing from EBRD, ADB, and the World Bank Group (IBRD and IFC) alongside private capital.",
+        url: "https://www.cif.org/news/250-million-endorsed-turkiyes-industrial-decarbonization-mobilizing-28-billion",
+        image: EDITORIAL_IMAGES.finance,
+        bookmarked: false,
+        dismissed: false
+      },
+      {
         id: 6,
-        title: "Aqaba-Amman Water Desalination & Resilience Project Advances in Jordan",
-        source: "Adaptation Fund (AF)",
-        time: "6h ago",
-        summary: "Concessional climate finance and regional partners unlocked blended funding to strengthen water security and coastal resilience in Jordan.",
+        title: "FRLD Provisionally Sets Aside USD 21.6 Million for Nepal Following Bhote Koshi Flash Floods",
+        source: "Fund for Responding to Loss and Damage (FRLD)",
+        time: "2026-10-22",
+        summary: "In response to the catastrophic Bhote Koshi flash floods, the Board of the Fund for responding to Loss and Damage moved to provisionally set aside USD 21.6 million for Nepal as it advances from its ninth Board meeting in Manila toward active funding decisions.",
+        url: "https://www.frld.org/news",
         image: EDITORIAL_IMAGES.resilience,
         bookmarked: false,
         dismissed: false
       },
       {
         id: 7,
-        title: "Next-Gen Chip Packaging Expands Data Center Efficiency",
-        source: "Silicon Digest",
-        time: "8h ago",
-        summary: "Semiconductor foundries unveiled new thermal packaging for AI accelerators, cutting data center cooling power consumption by 18%.",
-        image: EDITORIAL_IMAGES.finance,
+        title: "Better access, greater impact: multilateral climate funds and the future of climate finance",
+        source: "Global Environment Facility (GEF)",
+        time: "2026-11-10",
+        summary: "High-level COP31 dialogue uniting leaders from AF, GCF, CIF, FRLD, and GEF with developing countries to tackle duplication and deliver simplified access and coherent, complementary climate finance.",
+        url: "https://www.thegef.org/newsroom/multimedia/better-access-greater-impact-multilateral-climate-funds-and-future-climate",
+        image: EDITORIAL_IMAGES.governance,
         bookmarked: false,
         dismissed: false
       },
       {
         id: 8,
-        title: "European Basketball League Announces Playoff Bracket Changes",
-        source: "Sports Desk",
-        time: "1d ago",
-        summary: "Team owners voted to adjust the quarterfinal seeding format ahead of next season's tournament.",
-        image: EDITORIAL_IMAGES.governance,
+        title: "Adaptation Fund Mobilizes $50 Million at COP31 Contributor Dialogue",
+        source: "Adaptation Fund (AF)",
+        time: "2026-11-17",
+        summary: "Spain, Germany, Ireland, Belgium's Brussels Region, Portugal, and first-time contributor Estonia pledged $50 million at COP31 in Antalya toward the Adaptation Fund's 2026–2029 mobilization target of at least $1.2 billion.",
+        url: "https://www.adaptation-fund.org/adaptation-fund-mobilizes-50-million/",
+        image: EDITORIAL_IMAGES.resilience,
         bookmarked: false,
         dismissed: false
       }
@@ -743,6 +793,7 @@
     // State
     let articles = [];
     let customPillars = [];
+    let customTopicRadars = [];
     let activeFilter = "all";
     let activeRegion = "All Regions";
     let activeFundId = null;
@@ -763,6 +814,7 @@
             ? parsed.articles
             : initialArticles.map(a => ({ ...a }));
           customPillars = Array.isArray(parsed.customPillars) ? parsed.customPillars : [];
+          customTopicRadars = Array.isArray(parsed.customTopicRadars) ? parsed.customTopicRadars : [];
           document.getElementById("focusInput").value = parsed.focusText || DEFAULT_FOCUS;
           nextId = parsed.nextId || 100;
           autoScanOnOpen = typeof parsed.autoScanOnOpen === "boolean" ? parsed.autoScanOnOpen : true;
@@ -784,6 +836,7 @@
           focusText: document.getElementById("focusInput").value,
           articles,
           customPillars,
+          customTopicRadars,
           nextId,
           autoScanOnOpen
         }));
@@ -834,10 +887,30 @@
       if (activeFundId) clearFundBtn.classList.remove("hidden");
       else clearFundBtn.classList.add("hidden");
 
+      const allRadars = [...defaultTopicRadars, ...customTopicRadars];
+      document.getElementById("topicRadarList").innerHTML = allRadars.map(radar => `
+        <div class="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(radar.name)}</div>
+            <div class="text-[10px] text-slate-500 truncate font-mono-num">${escapeHtml(radar.query)}</div>
+          </div>
+          <button
+            type="button"
+            data-rss="${escapeHtml(buildGoogleNewsRss(radar.query))}"
+            data-label="${escapeHtml(radar.name)}"
+            class="quick-rss-btn shrink-0 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-50 text-[11px] font-semibold text-emerald-800 transition"
+          >
+            Scan
+          </button>
+        </div>
+      `).join("");
+
       document.getElementById("defaultSourcesList").innerHTML = defaultFeeds.map(feed => `
         <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
           <div class="min-w-0">
-            <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(feed.name)}</div>
+            <a href="${escapeHtml(feed.portalUrl || feed.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-slate-800 hover:text-emerald-700 truncate block">
+              ${escapeHtml(feed.name)} ↗
+            </a>
             <div class="text-[10px] text-slate-500">${escapeHtml(feed.category)}</div>
           </div>
           <button
@@ -1349,6 +1422,106 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
+    function parseRssXmlText(xmlText, fallbackTitle) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, "text/xml");
+      if (doc.querySelector("parsererror")) {
+        throw new Error("Invalid XML");
+      }
+      const feedTitle = (doc.querySelector("channel > title, feed > title")?.textContent || fallbackTitle || "Live Feed").trim();
+      const nodes = Array.from(doc.querySelectorAll("item, entry")).slice(0, 6);
+      return {
+        feedTitle,
+        items: nodes.map(node => {
+          const title = (node.querySelector("title")?.textContent || "").trim();
+          const linkEl = node.querySelector("link");
+          const link = (linkEl?.getAttribute("href") || linkEl?.textContent || "").trim();
+          const rawDesc = (node.querySelector("description, summary, content")?.textContent || "");
+          const pubDate = (node.querySelector("pubDate, published, updated")?.textContent || "").trim();
+
+          // Extract image thumbnail from media:content, enclosure, or description HTML
+          let thumb = "";
+          const mediaNode = node.querySelector("enclosure[url], content[url], thumbnail[url]");
+          if (mediaNode) {
+            const candidate = mediaNode.getAttribute("url") || "";
+            if (/^https?:\/\//i.test(candidate)) thumb = candidate;
+          }
+          if (!thumb) {
+            const imgMatch = rawDesc.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+            if (imgMatch) thumb = imgMatch[1];
+          }
+
+          const cleanSummary = rawDesc
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&nbsp;/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 280);
+
+          let formattedDate = "Recent";
+          if (pubDate) {
+            const parsedDate = new Date(pubDate);
+            if (!isNaN(parsedDate.getTime())) {
+              formattedDate = parsedDate.toISOString().split("T")[0];
+            } else {
+              formattedDate = pubDate.slice(0, 16);
+            }
+          }
+
+          return { title, link, summary: cleanSummary, pubDate: formattedDate, thumb };
+        }).filter(item => item.title)
+      };
+    }
+
+    async function fetchFeedItemsMultiProxy(rssUrl, fallbackTitle) {
+      // Tier 1: AllOrigins raw XML proxy -> native DOMParser (no API rate limit)
+      try {
+        const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`);
+        if (res.ok) {
+          const xml = await res.text();
+          if (xml && xml.includes("<")) {
+            return parseRssXmlText(xml, fallbackTitle);
+          }
+        }
+      } catch (e) { /* fall through */ }
+
+      // Tier 2: corsproxy.io raw XML -> native DOMParser
+      try {
+        const res = await fetch(`https://corsproxy.io/?url=${encodeURIComponent(rssUrl)}`);
+        if (res.ok) {
+          const xml = await res.text();
+          if (xml && xml.includes("<")) {
+            return parseRssXmlText(xml, fallbackTitle);
+          }
+        }
+      } catch (e) { /* fall through */ }
+
+      // Tier 3: rss2json public API fallback
+      const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.status !== "ok" || !Array.isArray(data.items)) {
+        throw new Error(data.message || "Feed unavailable");
+      }
+      return {
+        feedTitle: fallbackTitle || data.feed?.title || "Imported Feed",
+        items: data.items.slice(0, 6).map(entry => ({
+          title: (entry.title || "").trim(),
+          link: entry.link || "",
+          summary: (entry.description || entry.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 280),
+          pubDate: entry.pubDate ? entry.pubDate.split(" ")[0] : "Recent",
+          thumb: (entry.thumbnail && entry.thumbnail.startsWith("http"))
+            ? entry.thumbnail
+            : (entry.enclosure?.link && entry.enclosure.link.startsWith("http"))
+            ? entry.enclosure.link
+            : ""
+        })).filter(i => i.title)
+      };
+    }
+
     async function fetchRssFeed(rssUrl, silent = false, sourceLabel = "") {
       const statusEl = document.getElementById("feedStatusMessage");
       if (!rssUrl) {
@@ -1365,40 +1538,21 @@
       }
 
       try {
-        const endpoint = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.status !== "ok" || !Array.isArray(data.items)) throw new Error(data.message || "Invalid RSS feed");
-
-        const feedTitle = sourceLabel || data.feed?.title || "Imported Feed";
+        const parsed = await fetchFeedItemsMultiProxy(rssUrl, sourceLabel);
+        const feedTitle = sourceLabel || parsed.feedTitle || "Live Feed";
         let addedCount = 0;
 
-        data.items.slice(0, 5).forEach(entry => {
-          const cleanTitle = (entry.title || "").trim();
-          const cleanSummary = (entry.description || entry.content || "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 280);
-
-          if (!cleanTitle) return;
-          const exists = articles.some(a => a.title.toLowerCase() === cleanTitle.toLowerCase());
+        parsed.items.forEach(entry => {
+          const exists = articles.some(a => a.title.toLowerCase() === entry.title.toLowerCase());
           if (!exists) {
-            const thumb = (entry.thumbnail && entry.thumbnail.startsWith("http"))
-              ? entry.thumbnail
-              : (entry.enclosure?.link && entry.enclosure.link.startsWith("http"))
-              ? entry.enclosure.link
-              : "";
-
             articles.unshift({
               id: nextId++,
-              title: cleanTitle,
+              title: entry.title,
               source: feedTitle,
-              time: entry.pubDate ? entry.pubDate.split(" ")[0] : "Recent",
-              summary: cleanSummary || "Imported from official/reputable feed.",
+              time: entry.pubDate || "Recent",
+              summary: entry.summary || "Live update imported from official/reputable feed.",
               url: entry.link || "",
-              image: thumb,
+              image: entry.thumb || "",
               bookmarked: false,
               dismissed: false
             });
@@ -1410,7 +1564,7 @@
           aiOverrides = null;
           saveState();
           render();
-          statusEl.textContent = `Imported ${addedCount} new story(ies) from ${feedTitle}.`;
+          statusEl.textContent = `Live scan complete: +${addedCount} new story(ies) from ${feedTitle}.`;
           statusEl.className = "text-xs text-emerald-700 font-medium";
         }
         return { ok: true, added: addedCount };
@@ -1424,22 +1578,29 @@
     }
 
     async function scanAllDefaultFeeds() {
+      const allRadars = [...defaultTopicRadars, ...customTopicRadars];
       const allToScan = [
         ...mcfOfficialSources.map(s => ({ url: s.scanRssUrl, label: s.name })),
+        ...allRadars.map(r => ({ url: buildGoogleNewsRss(r.query), label: r.name })),
         ...defaultFeeds.map(f => ({ url: f.url, label: f.name }))
       ];
 
       const inlineStatus = document.getElementById("scanStatusInline");
-      inlineStatus.textContent = `Scanning 5 MCFs + ${defaultFeeds.length} climate feeds...`;
+      inlineStatus.textContent = `Scanning 5 MCFs + ${allRadars.length} Topic Radars + ${defaultFeeds.length} feeds...`;
 
       let okCount = 0;
       let totalAdded = 0;
 
-      const results = await Promise.all(allToScan.map(item => fetchRssFeed(item.url, true, item.label)));
-      results.forEach(r => {
-        if (r.ok) okCount++;
-        totalAdded += r.added;
-      });
+      // Scan in staggered batches of 3 to avoid proxy rate limits
+      for (let i = 0; i < allToScan.length; i += 3) {
+        const batch = allToScan.slice(i, i + 3);
+        const results = await Promise.all(batch.map(item => fetchRssFeed(item.url, true, item.label)));
+        results.forEach(r => {
+          if (r.ok) okCount++;
+          totalAdded += r.added;
+        });
+        inlineStatus.textContent = `Scanned ${Math.min(i + 3, allToScan.length)}/${allToScan.length} sources (+${totalAdded} live)...`;
+      }
 
       if (totalAdded > 0) {
         aiOverrides = null;
@@ -1448,9 +1609,9 @@
       }
 
       if (okCount > 0) {
-        inlineStatus.textContent = `Synced ${okCount}/${allToScan.length} sources • +${totalAdded} new`;
+        inlineStatus.textContent = `Live synced ${okCount}/${allToScan.length} sources • +${totalAdded} new`;
       } else {
-        inlineStatus.textContent = `Curated offline edition • 10 sources configured`;
+        inlineStatus.textContent = `Showing verified official MCF news • Open locally or on GitHub Pages for live RSS`;
       }
     }
 
@@ -1772,6 +1933,24 @@ ${JSON.stringify(activeList.map(a => ({ id: a.id, title: a.title, summary: a.sum
         renderSourceLists();
         render();
       }
+    });
+
+    document.getElementById("topicRadarList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".quick-rss-btn");
+      if (!btn) return;
+      fetchRssFeed(btn.dataset.rss, false, btn.dataset.label || "");
+    });
+
+    document.getElementById("addTopicRadarForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("customTopicQueryInput").value.trim();
+      if (!q) return;
+      const radar = { id: "custom-" + Date.now(), name: `Radar: ${q.slice(0, 28)}`, query: q };
+      customTopicRadars.push(radar);
+      document.getElementById("customTopicQueryInput").value = "";
+      saveState();
+      renderSourceLists();
+      fetchRssFeed(buildGoogleNewsRss(q), false, radar.name);
     });
 
     document.getElementById("defaultSourcesList").addEventListener("click", (e) => {
